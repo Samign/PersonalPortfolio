@@ -1,0 +1,9 @@
+{
+  "name": "marble-portfolio",
+  "private": true,
+  "scripts": {
+    "check": "node check.js",
+    "start": "npx wrangler dev",
+    "deploy": "node check.js && npx wrangler deploy"
+  }
+}

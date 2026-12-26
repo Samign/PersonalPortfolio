@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" data-stone="black">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c0b0b">
+
+  <!-- Shown by search engines and in link previews -->
+  <title>Samuel Ignell</title>
+  <meta name="description" content="Coding projects, set in marble. Crack one open.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Samuel Ignell">
+  <meta property="og:description" content="Coding projects, set in marble. Crack one open.">
+  <meta property="og:image" content="https://example.com/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+
+  <script src="projects.js"></script>
+  <script>
+    // Choose the stone before the page is shown, so it doesn't flash.
+    {
+      let stone = null;
+      try {
+        stone = localStorage.getItem("stone");
+      } catch {
+        // Private windows can block this
+      }
+
+      if (stone !== "black" && stone !== "white") {
+        stone = SETTINGS.startStone;
+      }
+      if (stone === "auto") {
+        const prefersLight = matchMedia("(prefers-color-scheme: light)").matches;
+        stone = prefersLight ? "white" : "black";
+      }
+      document.documentElement.dataset.stone = stone;
+    }
+  </script>
+</head>
+<body>
+  <noscript>
+    <p class="no-script">This page is drawn with JavaScript. Please turn it on to see the projects.</p>
+  </noscript>
+
+  <!-- The open project. It lies behind the marble and shows through the crack. -->
+  <section id="inside" role="dialog" aria-modal="true" aria-labelledby="project-title" tabindex="-1" hidden></section>
+
+  <!-- The finished slab, drawn by marble.js -->
+  <div id="slab" aria-hidden="true"></div>
+  <div id="glow" aria-hidden="true"></div>
+
+  <!-- The text turns transparent once marble.js has carved everything with data-cut into the stone. -->
+  <main id="face">
+    <div class="first-screen">
+      <header>
+        <h1 id="name" data-cut="deep"></h1>
+        <p id="intro" data-cut="small"></p>
+      </header>
+      <ul id="titles"></ul>
+      <p class="scroll-link">
+        <a href="#plate" data-cut="small">About and contact</a>
+      </p>
+    </div>
+
+    <!-- Only holds the place. The portrait itself is carved by marble.js. -->
+    <div id="portrait" role="img" aria-label="My portrait, carved into the marble"></div>
+
+    <div id="plate" class="plaque">
+      <canvas id="plaque-picture" aria-hidden="true"></canvas>
+      <section class="about" aria-labelledby="about-title">
+        <h2 id="about-title" data-cut="small">About</h2>
+        <div id="about-text"></div>
+        <dl id="facts"></dl>
+      </section>
+
+      <div class="rule" data-cut="small"></div>
+
+      <section class="contact" aria-labelledby="contact-title">
+        <h2 id="contact-title" data-cut="small">Contact</h2>
+        <a id="mail" data-cut="small"></a>
+        <div class="contact-links">
+          <button id="copy" type="button" data-cut="small">Copy email</button>
+          <span id="links"></span>
+          <span id="copied" role="status"></span>
+        </div>
+      </section>
+    </div>
+
+    <div id="screws"></div>
+  </main>
+
+  <!-- Grows when the plaque comes loose, so it has room to swing -->
+  <div id="room" aria-hidden="true"></div>
+
+  <!-- Used by crack.js: closed cracks, and the two halves of an open one -->
+  <div id="cracks" aria-hidden="true"></div>
+  <div id="halves" aria-hidden="true">
+    <div><canvas></canvas><canvas></canvas></div>
+    <div><canvas></canvas><canvas></canvas></div>
+    <canvas></canvas>
+    <canvas></canvas>
+  </div>
+
+  <canvas id="chips" aria-hidden="true"></canvas>
+
+  <button id="lid" type="button" hidden></button>
+  <button id="rehang" class="gold" type="button" hidden>Put the plaque back</button>
+
+  <button id="stone" class="switch" type="button" role="switch" aria-label="Black marble" title="Change the stone">
+    <span class="switch-white"></span>
+    <span class="switch-black"></span>
+    <span class="switch-knob"></span>
+  </button>
+
+  <script src="noise.js"></script>
+  <script src="marble.js"></script>
+  <script src="crack.js"></script>
+  <script src="chips.js"></script>
+  <script src="main.js"></script>
+  <script src="plaque.js"></script>
+</body>
+</html>
