@@ -91,12 +91,12 @@ const Slab = (() => {
     }
   }
 
-  function createSample(marble) {
+  // A small copy of the wall, made before anything is carved into it.
+  function createSample(wall) {
     const size = 0.25;
     const canvas = createCanvas(page.width * size, page.height * size);
     const context = getContext(canvas);
-    context.scale(size, size);
-    drawMarble(context, marble);
+    context.drawImage(wall, 0, 0, canvas.width, canvas.height);
     const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
     return { data, width, height, size };
   }
@@ -403,7 +403,7 @@ const Slab = (() => {
 
   // Layered noise is slow, so it's worked out on a coarse grid.
   function createNoiseGrid(width, height, size, offset) {
-    const step = 4;
+    const step = 6;
     const columns = Math.ceil(width / step) + 2;
     const rows = Math.ceil(height / step) + 2;
     const values = new Float32Array(columns * rows);
@@ -733,7 +733,7 @@ const Slab = (() => {
     const context = getContext(canvas);
     context.setTransform(scale, 0, 0, scale, 0, 0);
     drawMarble(context, marble);
-    stoneSamples[nameOf(black)] = createSample(marble);
+    stoneSamples[nameOf(black)] = createSample(canvas);
     drawWallMarks(context);
     await drawPortrait(context, black);
 
@@ -769,6 +769,8 @@ const Slab = (() => {
       if (number !== buildNumber) return;
 
       walls = newWalls;
+      // The first time, the carving fades in on the plain marble
+      if (!isReady) walls[nameOf(black)].classList.add("fade-in");
       drawScrews();
       showStone(black);
       isReady = true;

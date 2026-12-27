@@ -7,15 +7,19 @@
 
   <!-- Shown by search engines and in link previews -->
   <title>Samuel Ignell</title>
-  <meta name="description" content="Coding projects, set in marble. Crack one open.">
+  <meta name="description" content="Coding projects, Click to them view more.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Samuel Ignell">
-  <meta property="og:description" content="Coding projects, set in marble. Crack one open.">
-  <meta property="og:image" content="https://example.com/share.jpg">
-  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:description" content="Coding projects, Click to them view more.">
 
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+
+  <!-- Start these downloads right away, they're needed for the first view -->
+  <link rel="preload" href="fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="images/portrait-relief.jpg" as="image">
+  <link rel="preload" href="images/portrait-colors.jpg" as="image">
 
   <script src="projects.js"></script>
   <script>
@@ -36,6 +40,13 @@
         stone = prefersLight ? "white" : "black";
       }
       document.documentElement.dataset.stone = stone;
+
+      // Start downloading the right marble
+      const link = document.createElement("link");
+      link.rel = "preload";
+      link.as = "image";
+      link.href = `images/marble-${stone}.webp`;
+      document.head.append(link);
     }
   </script>
 </head>

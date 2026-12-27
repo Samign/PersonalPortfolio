@@ -27,6 +27,7 @@
 :root[data-stone="black"] {
   color-scheme: dark;
   --stone: #0c0b0b;
+  --marble: url("images/marble-black.webp");
   --ink: #f3f0ea;
   --focus: #f3dfa0;
   --underline: #dcb455;
@@ -34,6 +35,7 @@
 :root[data-stone="white"] {
   color-scheme: light;
   --stone: #f1efea;
+  --marble: url("images/marble-white.webp");
   --ink: #35322f;
   --focus: #6d4a0d;
   --underline: #a87619;
@@ -54,7 +56,8 @@ html {
 body {
   margin: 0;
   position: relative;
-  background: var(--stone);
+  /* Seen until the carved slab is ready. The same size as in marble.js. */
+  background: var(--stone) var(--marble) 0 0 / max(100%, 1920px) auto no-repeat;
   font: 17px/1.6 var(--text);
   overflow-x: clip;
 }
@@ -102,6 +105,14 @@ button {
 }
 #slab canvas {
   display: block;
+}
+#slab .fade-in {
+  animation: fade-in 0.3s;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 #cracks {
   z-index: 3;
