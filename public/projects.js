@@ -17,7 +17,7 @@ const SITE = {
   // Short facts shown beside the about text. Add or remove lines freely.
   facts: [
     ["Current ongoing project", "A hitman like game where you play as a drone, developing using unreal engine, blender and adobe substance painter"],
-    ["Favourite languages", "JavaScript, Python, PHP, PostgreSQL, C++"],
+    ["Favourite languages", "Python, JavaScript, PHP, C++"],
     ["Favourite tools", "Visual Studio Code, Adobe after effects, GitHub, Unreal Engine, Blender"],
   ],
 
