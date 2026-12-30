@@ -28,6 +28,7 @@ const Slab = (() => {
 
   let scale = 1; // picture pixels per page pixel
   let walls = {}; // the finished slabs, by colour
+  const cleanStones = {}; // the stone behind each button, by colour
   let stoneSamples = {}; // small copies of the stones, to look up colours in
   let isReady = false;
   let buildNumber = 0;
@@ -257,7 +258,17 @@ const Slab = (() => {
 
       const ink = context.getImageData(0, 0, width, height).data;
       const isSmall = element.dataset.cut === "small";
-      const piece = { x, y, width, height, padding, isSmall, onPlaque: plaque.contains(element) };
+      const piece = {
+        x,
+        y,
+        width,
+        height,
+        padding,
+        isSmall,
+        onPlaque: plaque.contains(element),
+        isButton: element.matches(".view"),
+        element
+      };
       if (isSmall) {
         piece.ink = ink;
       } else {
@@ -273,36 +284,47 @@ const Slab = (() => {
 
   /* ---------- Engraving ---------- */
 
-  // Small text is ink in the stone, with calmer stone around it.
-  function engraveSmallText(context, piece, left, top, black) {
-    const { width, height, padding, ink, onPlaque } = piece;
+  // Makes the stone behind small text a bit plainer, so it's easier to read.
+  function calmStone(context, { x: left, y: top, width, height, padding }, black) {
     const picture = context.getImageData(left, top, width, height);
     const { data } = picture;
-    const isLight = black || onPlaque;
-    const inkColor = isLight ? [0.9, 0.87, 0.81] : [0.11, 0.095, 0.08];
     const plain = black ? [0.11, 0.107, 0.105] : [0.8, 0.797, 0.79];
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        const toSide = Math.min(x, width - 1 - x, y, height - 1 - y);
+        const fade = smoothstep(0, padding, toSide);
+        const gold = goldIn(data[i] / 255, data[i + 2] / 255);
+        let calm = smoothstep(-19, -4, -20 + 15 * fade);
+        calm *= black ? 0.62 + 0.33 * gold : 0.55 + 0.38 * gold;
+        for (let c = 0; c < 3; c++) data[i + c] = mix(data[i + c], plain[c] * 255, calm);
+      }
+    }
+    context.putImageData(picture, left, top);
+  }
+
+  // Small text is ink in the stone, or on a gold button.
+  function writeSmallText(context, piece, left, top, black) {
+    const { width, height, ink, onPlaque, isButton } = piece;
+    const picture = context.getImageData(left, top, width, height);
+    const { data } = picture;
     const rowsAbove = Math.max(1, Math.round(1.1 * scale)) * width * 4;
+
+    let inkColor = black || onPlaque ? [0.9, 0.87, 0.81] : [0.11, 0.095, 0.08];
+    if (isButton) inkColor = [0.106, 0.075, 0.02];
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const i = (y * width + x) * 4;
         const amount = ink[i + 3] / 255;
         const upperEdge = i >= rowsAbove ? ink[i + 3 - rowsAbove] / 255 : 0;
+        if (!amount && !upperEdge) continue;
 
-        let calm = 0;
-        if (!onPlaque) {
-          const toSide = Math.min(x, width - 1 - x, y, height - 1 - y);
-          const fade = smoothstep(0, padding, toSide);
-          const gold = goldIn(data[i] / 255, data[i + 2] / 255);
-          calm = smoothstep(-19, -4, -20 + 15 * fade);
-          calm *= black ? 0.62 + 0.33 * gold : 0.55 + 0.38 * gold;
-        }
-        if (!calm && !amount) continue;
-
-        const edge = onPlaque ? 1 : 1 - upperEdge * 0.35 * (1 - amount);
+        const edge = onPlaque || isButton ? 1 : 1 - upperEdge * 0.35 * (1 - amount);
         const strength = onPlaque ? 1.05 : 0.9 + 0.2 * noise((x / scale) * 0.7, (y / scale) * 0.7);
         for (let c = 0; c < 3; c++) {
-          const stone = mix(data[i + c] / 255, plain[c], calm) * edge;
+          const stone = (data[i + c] / 255) * edge;
           data[i + c] = mix(stone, inkColor[c] * strength, amount * 0.96) * 255;
         }
       }
@@ -639,7 +661,7 @@ const Slab = (() => {
     const offsetY = Math.round((PLAQUE_MARGIN - home.y) * scale);
     for (const piece of pieces) {
       if (piece.onPlaque) {
-        engraveSmallText(context, piece, piece.x + offsetX, piece.y + offsetY, true);
+        writeSmallText(context, piece, piece.x + offsetX, piece.y + offsetY, true);
       }
     }
 
@@ -727,7 +749,50 @@ const Slab = (() => {
     scale = Math.min(devicePixelRatio || 1, 3, sharpest);
   }
 
+  // A gold button on the stone. Looks the same as .gold in styles.css.
+  function drawGoldPlate(context, { x, y, width, height, padding }) {
+    const left = (x + padding) / scale;
+    const top = (y + padding) / scale;
+    const plateWidth = (width - padding * 2) / scale;
+    const plateHeight = (height - padding * 2) / scale;
+
+    // The gradient runs at 115 degrees, from corner to corner
+    const angle = (115 * Math.PI) / 180;
+    const directionX = Math.sin(angle);
+    const directionY = -Math.cos(angle);
+    const reach = (plateWidth * directionX + plateHeight * directionY) / 2;
+    const centerX = left + plateWidth / 2;
+    const centerY = top + plateHeight / 2;
+    const gold = context.createLinearGradient(
+      centerX - directionX * reach,
+      centerY - directionY * reach,
+      centerX + directionX * reach,
+      centerY + directionY * reach
+    );
+    gold.addColorStop(0, "#c39639");
+    gold.addColorStop(0.35, "#edd48c");
+    gold.addColorStop(0.6, "#c99c3f");
+    gold.addColorStop(0.8, "#f3dfa0");
+    gold.addColorStop(1, "#c39639");
+
+    context.save();
+    context.shadowColor = "rgba(0, 0, 0, 0.6)";
+    context.shadowBlur = 10 * scale;
+    context.shadowOffsetY = 3 * scale;
+    context.fillStyle = gold;
+    context.fillRect(left, top, plateWidth, plateHeight);
+    context.restore();
+  }
+
+  // Remembers what the stone looks like without a button on it.
+  function keepCleanStone(wall, { element, x, y, width, height }, black) {
+    const picture = createCanvas(width, height);
+    getContext(picture).drawImage(wall, -x, -y);
+    cleanStones[nameOf(black)].set(element, { picture, x, y });
+  }
+
   async function createWall(black, pieces) {
+    cleanStones[nameOf(black)] = new Map();
     const marble = await getMarble(black);
     const canvas = createCanvas(page.width * scale, page.height * scale);
     const context = getContext(canvas);
@@ -737,11 +802,22 @@ const Slab = (() => {
     drawWallMarks(context);
     await drawPortrait(context, black);
 
-    for (const piece of pieces) {
-      if (piece.onPlaque) continue;
-      if (piece.isSmall) engraveSmallText(context, piece, piece.x, piece.y, black);
-      else engraveLetters(context, piece, black);
+    const onWall = pieces.filter(piece => !piece.onPlaque);
+    const smallTexts = onWall.filter(piece => piece.isSmall);
+    for (const piece of smallTexts) {
+      if (!piece.isButton) calmStone(context, piece, black);
+    }
+    for (const piece of onWall) {
+      if (piece.isSmall) continue;
+      engraveLetters(context, piece, black);
       await pause(); // lets the page react in between
+    }
+    for (const piece of smallTexts) {
+      if (piece.isButton) {
+        keepCleanStone(canvas, piece, black);
+        drawGoldPlate(context, piece);
+      }
+      writeSmallText(context, piece, piece.x, piece.y, black);
     }
 
     canvas.style.width = `${page.width}px`;
@@ -794,7 +870,8 @@ const Slab = (() => {
   }
 
   // Draws everything that's on the screen right now onto another canvas.
-  function paintScreen(context, black) {
+  // hiddenElement is left out: there's only bare marble in its place.
+  function paintScreen(context, black, hiddenElement) {
     const wall = walls[nameOf(black)];
     context.drawImage(wall, 0, -scrollY, page.width, page.height);
     // Past the sides the stone continues as a mirror image
@@ -804,6 +881,13 @@ const Slab = (() => {
       context.scale(-1, 1);
       context.drawImage(wall, 0, 0, page.width, page.height);
       context.restore();
+    }
+
+    const clean = cleanStones[nameOf(black)].get(hiddenElement);
+    if (clean) {
+      const { picture, x, y } = clean;
+      const width = picture.width / scale;
+      context.drawImage(picture, x / scale, y / scale - scrollY, width, picture.height / scale);
     }
 
     const { plaqueHome: home, plaquePose: pose } = view;

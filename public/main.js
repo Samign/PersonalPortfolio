@@ -14,8 +14,8 @@
   const closeArea = document.getElementById("lid");
   const stoneSwitch = document.getElementById("stone");
 
-  // Where a title breaks: 0 is the top of the line, 1 is the bottom.
-  const BREAK_POSITION = 0.92;
+  // How far below a project on the front page the stone breaks.
+  const BREAK_DISTANCE = 4;
 
   /* ---------- Small helpers ---------- */
 
@@ -51,14 +51,17 @@
 
   /* ---------- Page content ---------- */
 
-  function createTitle(project) {
-    const button = createElement("button", {
-      type: "button",
-      className: "title",
-      textContent: project.title
-    });
+  // One project on the front page: title, description and "View project".
+  function createEntry(project) {
+    const button = createElement(
+      "button",
+      { type: "button", className: "entry" },
+      carve(createElement("span", { className: "title", textContent: project.title }), "deep"),
+      carve(createElement("span", { className: "line", textContent: project.line }), "small"),
+      carve(createElement("span", { className: "view", textContent: "View project" }), "small")
+    );
     button.dataset.project = project.id;
-    return createElement("li", {}, carve(button, "deep"));
+    return createElement("li", {}, button);
   }
 
   // A short line carved between two projects.
@@ -78,16 +81,28 @@
     );
   }
 
+  // The links at the top, for visitors who are in a hurry
+  function fillTopLinks() {
+    const links = SITE.links.map(([name, url]) => createLink(name, url));
+    if (SITE.cv) links.unshift(createLink("CV", SITE.cv));
+    if (SITE.email) {
+      links.push(createElement("a", { textContent: "Email", href: `mailto:${SITE.email}` }));
+    }
+    document.getElementById("top-links").append(...links.map(link => carve(link, "small")));
+  }
+
   function fillPage() {
     document.title = SITE.name;
     document.getElementById("name").textContent = SITE.name;
-    document.getElementById("intro").textContent = SITE.intro;
+    document.getElementById("role").textContent = SITE.role || "";
+    document.getElementById("intro").textContent = SITE.intro || "";
+    fillTopLinks();
 
     const titles = document.getElementById("titles");
     titles.style.setProperty("--count", PROJECTS.length);
     PROJECTS.forEach((project, index) => {
       if (index > 0) titles.append(createDivider());
-      titles.append(createTitle(project));
+      titles.append(createEntry(project));
     });
 
     const paragraphs = SITE.about.map(text =>
@@ -102,6 +117,7 @@
     const mail = document.getElementById("mail");
     mail.textContent = SITE.email;
     mail.href = `mailto:${SITE.email}`;
+    mail.style.setProperty("--length", SITE.email.length); // long addresses get smaller letters
     mail.hidden = !SITE.email;
     document.getElementById("copy").hidden = !SITE.email;
   }
@@ -122,8 +138,8 @@
   fillPage();
   document.getElementById("copy").addEventListener("click", copyEmail);
 
-  const titleButtons = [...document.querySelectorAll(".title")];
-  const getTitle = id => titleButtons.find(button => button.dataset.project === id);
+  const entries = [...document.querySelectorAll(".entry")];
+  const getEntry = id => entries.find(entry => entry.dataset.project === id);
 
   /* ---------- Animation ---------- */
 
@@ -186,31 +202,33 @@
   }
 
   function placeCrack(id) {
-    const title = getTitle(id).getBoundingClientRect();
-    const y = title.top + title.height * BREAK_POSITION;
+    const entry = getEntry(id);
+    const box = entry.getBoundingClientRect();
+    const y = box.bottom + BREAK_DISTANCE;
 
     // How much stone stays visible. minStone is the same as --min-stone in styles.css.
     const minStone = clamp(innerHeight * 0.08, 44, 76);
-    const spaceForTitle = Math.min(title.height * BREAK_POSITION + 10, innerHeight * 0.17);
-    const stoneAbove = Math.max(minStone, spaceForTitle);
+    const spaceForEntry = Math.min(box.height + BREAK_DISTANCE + 12, innerHeight * 0.24);
+    const stoneAbove = Math.max(minStone, spaceForEntry);
     inside.style.setProperty("--stone-above", `${stoneAbove}px`);
 
     crackedProject = id;
     Object.assign(crack, {
-      x: title.left + title.width / 2,
+      x: box.left + box.width / 2,
       y: y + scrollY,
       angle: 0,
       seed: seedFrom(id),
-      roughness: clamp(Math.min(innerWidth / 1100, innerHeight / 760), 0.34, 1),
-      titleWidth: title.width / 2,
+      roughness: clamp(Math.min(innerWidth / 1100, innerHeight / 1000), 0.34, 1),
+      titleWidth: box.width / 2,
       moveUp: y - stoneAbove,
       moveDown: innerHeight - minStone - y,
       black: isBlackStone(),
-      showsPage: false
+      showsPage: false,
+      usedButton: entry.querySelector(".view")
     });
   }
 
-  const hoverReach = id => getTitle(id).offsetWidth / 2 + 230;
+  const hoverReach = id => getEntry(id).offsetWidth / 2 + 230;
   const hoverWidth = () => (innerWidth > 760 ? SETTINGS.hoverCrack : SETTINGS.hoverCrack * 0.6);
 
   // Begins partly open, so it reacts the moment the pointer arrives.
@@ -270,7 +288,7 @@
       throwChips({
         x: crack.x,
         y: crack.y - scrollY,
-        halfWidth: getTitle(id).offsetWidth / 2,
+        halfWidth: getEntry(id).offsetWidth / 2,
         amount: 10
       });
     }
@@ -300,6 +318,25 @@
       )
     );
     return createElement("dl", {}, ...rows);
+  }
+
+  // The part an employer asks about: why, what was hard, and what you learned.
+  function createStory(project) {
+    const parts = [
+      ["Why I built it", project.why],
+      ["What was hard", project.challenge],
+      ["What I learned", project.learned]
+    ].filter(([, text]) => text);
+
+    const sections = parts.map(([heading, text]) =>
+      createElement(
+        "section",
+        {},
+        createElement("h3", { textContent: heading }),
+        createElement("p", { textContent: text })
+      )
+    );
+    return createElement("div", { className: "story", hidden: !parts.length }, ...sections);
   }
 
   function createProjectLinks(project) {
@@ -332,11 +369,14 @@
       "div",
       { className: "info" },
       createElement("h2", { id: "project-title" }, heading),
-      createElement("p", { className: "lead", textContent: project.line }),
-      createElement("p", { textContent: project.about }),
-      createDetails(project)
+      createElement("p", { className: "lead", textContent: project.line })
     );
     if (project.link || project.live || project.code) info.append(createProjectLinks(project));
+    info.append(
+      createElement("p", { textContent: project.about }),
+      createStory(project),
+      createDetails(project)
+    );
     info.append(createNavigation(project));
 
     inside.classList.toggle("text-only", !project.image);
@@ -379,6 +419,13 @@
     animateHover();
   }
 
+  // Keeps the text away from the broken edges, which are different every time.
+  function keepTextClear() {
+    const { top, bottom } = Crack.getEdges();
+    inside.style.setProperty("--edge-above", `${Math.min(top, 90)}px`);
+    inside.style.setProperty("--edge-below", `${Math.min(bottom, 90)}px`);
+  }
+
   async function openStone(id) {
     openProject = id;
     document.documentElement.style.overflow = "hidden";
@@ -389,6 +436,7 @@
     fillProject(id);
     document.body.classList.add("open");
     Crack.split();
+    keepTextClear();
 
     // The crack runs out to both edges of the screen
     const startReach = crack.reach;
@@ -437,7 +485,7 @@
     inside.replaceChildren();
     Crack.clear();
     openProject = null;
-    if (!requestedProject) getTitle(id).focus({ preventScroll: true });
+    if (!requestedProject) getEntry(id).focus({ preventScroll: true });
     setAddress("");
   }
 
@@ -445,8 +493,8 @@
 
   // The title moves up with the stone, so put an invisible button on top of it.
   function placeCloseArea() {
-    const title = getTitle(openProject);
-    const box = title.getBoundingClientRect();
+    const entry = getEntry(openProject);
+    const box = entry.getBoundingClientRect();
     const top = Math.max(0, box.top - crack.moveUp);
     const bottom = box.bottom - crack.moveUp;
 
@@ -455,7 +503,7 @@
     closeArea.style.top = `${top}px`;
     closeArea.style.height = `${bottom - top}px`;
     closeArea.title = "Close";
-    closeArea.setAttribute("aria-label", `Close ${title.textContent}`);
+    closeArea.setAttribute("aria-label", `Close ${entry.querySelector(".title").textContent}`);
     closeArea.hidden = false;
   }
 
@@ -521,25 +569,25 @@
 
   /* ---------- Titles and pointer ---------- */
 
-  for (const title of titleButtons) {
-    const id = title.dataset.project;
+  for (const entry of entries) {
+    const id = entry.dataset.project;
 
-    title.addEventListener("click", () => show(requestedProject === id ? null : id));
-    title.addEventListener("pointerenter", event => {
+    entry.addEventListener("click", () => show(requestedProject === id ? null : id));
+    entry.addEventListener("pointerenter", event => {
       if (event.pointerType === "mouse") setHovered(id);
     });
-    title.addEventListener("pointerleave", () => {
+    entry.addEventListener("pointerleave", () => {
       if (hoveredProject === id) setHovered(null);
     });
 
     // The keyboard gets the same crack and light as the mouse
-    title.addEventListener("focus", () => {
-      if (!title.matches(":focus-visible")) return;
-      const box = title.getBoundingClientRect();
+    entry.addEventListener("focus", () => {
+      if (!entry.matches(":focus-visible")) return;
+      const box = entry.getBoundingClientRect();
       moveGlow(box.left + box.width / 2, box.top);
       setHovered(id);
     });
-    title.addEventListener("blur", () => {
+    entry.addEventListener("blur", () => {
       if (hoveredProject === id) setHovered(null);
     });
   }
@@ -615,7 +663,8 @@
       roughness: clamp(innerWidth / 1400, 0.45, 0.8),
       titleWidth: 0,
       black: !black,
-      showsPage: true
+      showsPage: true,
+      usedButton: null
     });
     crack.width = 6;
     Crack.split();
@@ -667,6 +716,7 @@
       Slab.showStone(black);
       crack.black = black;
       Crack.split();
+      keepTextClear();
       Crack.draw();
     } else if (prefersReducedMotion) {
       Slab.showStone(black);
@@ -694,13 +744,14 @@
   function fitTitles() {
     const titles = document.getElementById("titles");
     titles.style.removeProperty("--title-size");
-    if (!titleButtons.length) return;
+    const titleTexts = [...titles.querySelectorAll(".title")];
+    if (!titleTexts.length) return;
 
     titles.classList.add("measuring");
     const { width, paddingLeft, paddingRight } = getComputedStyle(titles);
     const available = parseFloat(width) - parseFloat(paddingLeft) - parseFloat(paddingRight);
-    const longest = Math.max(...titleButtons.map(button => button.offsetWidth));
-    const normalSize = parseFloat(getComputedStyle(titleButtons[0]).fontSize);
+    const longest = Math.max(...titleTexts.map(title => title.offsetWidth));
+    const normalSize = parseFloat(getComputedStyle(titleTexts[0]).fontSize);
     titles.classList.remove("measuring");
 
     if (longest > available) {
@@ -732,6 +783,7 @@
       placeCrack(openProject);
       crack.reach = innerWidth * 1.7;
       Crack.split();
+      keepTextClear();
       Crack.draw();
       placeCloseArea();
     }
@@ -739,7 +791,7 @@
 
   function openFromAddress() {
     const id = location.hash.slice(1);
-    if (getTitle(id)) show(id);
+    if (getEntry(id)) show(id);
   }
 
   addEventListener("resize", () => {
@@ -747,6 +799,24 @@
     resizeTimer = setTimeout(measurePage, 120);
   });
   addEventListener("hashchange", openFromAddress);
+
+  // The first title cracks open a little, once per visit, to show what a click does.
+  async function showHint() {
+    const first = PROJECTS[0]?.id;
+    const isBusy = isMoving || openProject || hoveredProject || scrollY > 40;
+    if (!first || isBusy || prefersReducedMotion || !Slab.isReady) return;
+
+    try {
+      if (sessionStorage.getItem("hint")) return;
+      sessionStorage.setItem("hint", "shown");
+    } catch {
+      // Private windows can block this. Then the hint is shown every time.
+    }
+
+    setHovered(first);
+    await wait(1300);
+    if (hoveredProject === first && !getEntry(first).matches(":hover")) setHovered(null);
+  }
 
   async function start() {
     // The letters can't be carved until the fonts are ready, but don't wait forever
@@ -758,6 +828,8 @@
 
     await measurePage();
     openFromAddress();
+    await wait(700);
+    showHint();
   }
 
   start();

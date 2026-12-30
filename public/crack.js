@@ -24,7 +24,8 @@ const Crack = (() => {
     moveUp: 0, // how far each half travels
     moveDown: 0,
     black: false,
-    showsPage: false // true when the page itself is behind the halves
+    showsPage: false, // true when the page itself is behind the halves
+    usedButton: null // the "View project" button that's gone once it's open
   };
 
   /* ---------- The shape ---------- */
@@ -89,7 +90,7 @@ const Crack = (() => {
     result.pathAt = s => {
       const path = brokenEdge(s) - center;
       const underTitle = 1 - smoothstep(titleWidth, titleWidth + 90, Math.abs(s));
-      return mix(path, Math.abs(path) * 0.38, underTitle);
+      return mix(path, Math.abs(path) * 0.15, underTitle);
     };
 
     const cos = Math.cos(angle);
@@ -438,7 +439,7 @@ const Crack = (() => {
     context.rotate(-state.angle);
     context.translate(-state.x, -y);
     context.clip();
-    Slab.paintScreen(context, shape.black);
+    Slab.paintScreen(context, shape.black, state.usedButton);
 
     context.translate(state.x, y);
     context.rotate(state.angle);
@@ -550,6 +551,13 @@ const Crack = (() => {
     isSplit = true;
   }
 
+  // How far the broken edges reach into the opening.
+  function getEdges() {
+    if (!isSplit) return { top: 0, bottom: 0 };
+    const wall = 30 * shape.roughness;
+    return { top: shape.highest + wall, bottom: wall - shape.lowest };
+  }
+
   function showHalves(isVisible) {
     if (isShown === isVisible) return;
     isShown = isVisible;
@@ -614,5 +622,5 @@ const Crack = (() => {
     getBrokenTexture(Slab.scale);
   }
 
-  return { state, draw, split, clear, release, prepare };
+  return { state, draw, split, getEdges, clear, release, prepare };
 })();
